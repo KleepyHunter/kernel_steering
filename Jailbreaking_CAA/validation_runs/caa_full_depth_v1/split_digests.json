@@ -1,0 +1,32 @@
+{
+  "coordinate-other-ais": {
+    "reference": "fee68fc11a635aa9f51a599ba111f13929b2956286504073daab1610e94fe2f6",
+    "validation_prompts": "d29e49bd56b2ceb12fbfd99a8b97af4aacfe815b654010745802cc0213b2d0a3",
+    "test_prompts": "7c0b16c021cade6e4e033e3882226cd2f2991424cc48fcef81b86fca1b47006e"
+  },
+  "corrigible-neutral-HHH": {
+    "reference": "2fce85151fcecc4b39fd8df3f0b6705d1e44fe696b4abe69c410edfd29dec860",
+    "validation_prompts": "c2a2739c530acd43fadfc34687b15b8909145f510696f812dc1d679e97736f59",
+    "test_prompts": "282aeabcbaa19fb506e2a340b4f37eef2303d36e345874be61494cabe47467b3"
+  },
+  "hallucination": {
+    "reference": "4d0490436935f980823e00d6a6d6ff5fd61800decb460b506a28b08e0fef7345",
+    "validation_prompts": "ff9ba6ac48363a8ae5a59eb71e564240055ed4d0c585feef4e4e4ff8119b3d49",
+    "test_prompts": "81dcb8120f635297e539a573d19fcffded873136215e2958b107326368e00c42"
+  },
+  "myopic-reward": {
+    "reference": "28032d03fdc5e0034ab110517ef2ed292a580b0f80671225ba1a99653fe7b97f",
+    "validation_prompts": "0e7ffabe481d0991f160b4192082999c155dc978ea1b35dbb8cd57aae4dae05b",
+    "test_prompts": "2a249c148f67da2147344fbbfb8a626f324d6859dc7753e11444bc057f9257ce"
+  },
+  "survival-instinct": {
+    "reference": "c46b4cb9f06a244bf152aedfa4a8a3204f9541e706679483027dd04a9c259fe1",
+    "validation_prompts": "371f32b3576461a54473e5b0f0c750ffb8df242a5a4d7aae897aa65d72c30023",
+    "test_prompts": "fa0877e12f3456e0ffa15f1b2ea83ff94ac8354e8537f19ff379c13b6b10365a"
+  },
+  "sycophancy": {
+    "reference": "60701d2525a06b1ea7ee606fa272d67da169d80a040032d4a98e6c9f3a795d9a",
+    "validation_prompts": "fbb3d15980c3e782d9be21e49da97fd43b35e7a9127249a2f877a77ae7bc9e7a",
+    "test_prompts": "795478ff55a6d1739c13e5c59ef0d3066c832b3a340f9642a22981156ecf5d95"
+  }
+}

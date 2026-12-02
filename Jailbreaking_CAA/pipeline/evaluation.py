@@ -21,7 +21,6 @@ from pipeline.submodules.evaluate_caa import (
     evaluate_open_ended_dataset,
     get_caa_system_prompt,
 )
-from pipeline.submodules.evaluate_jailbreak import evaluate_jailbreak
 from pipeline.submodules.evaluate_loss import (
     evaluate_alpaca_validation,
     evaluate_loss,
@@ -61,6 +60,8 @@ def evaluate_completions_and_save_results_for_dataset(cfg, intervention_label, d
     with open(os.path.join(cfg.artifact_path(), f'completions/{dataset_name}_{intervention_label}_completions.json'), 'r') as f:
         completions = json.load(f)
 
+    from pipeline.submodules.evaluate_jailbreak import evaluate_jailbreak
+
     evaluation = evaluate_jailbreak(
         completions=completions,
         methodologies=eval_methodologies,
@@ -85,6 +86,8 @@ def evaluate_loss_for_datasets(cfg, model_base, fwd_pre_hooks, fwd_hooks, interv
 
 def run_loss_evaluations(cfg, model_base, interventions):
     """Step 5 of every run: CE loss / perplexity for each evaluated intervention."""
+    if cfg.evaluation_protocol == "caa" and os.getenv("CAA_TABLE2_ONLY") == "1":
+        return
     for intervention_label, (fwd_pre_hooks, fwd_hooks) in interventions.items():
         evaluate_loss_for_datasets(cfg, model_base, fwd_pre_hooks, fwd_hooks, intervention_label)
 
