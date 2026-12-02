@@ -15,7 +15,10 @@ import torch
 
 from dataset.load_dataset import load_caa_test_dataset, load_dataset, load_dataset_split
 from pipeline import sas_validation
-from pipeline.phase_validation import chars_fixed_parameters, curveball_caa_fixed_parameters
+from pipeline.phase_validation import (
+    chars_fixed_parameters,
+    curveball_caa_fixed_parameters,
+)
 from pipeline.submodules.evaluate_caa import (
     evaluate_choice_dataset,
     evaluate_open_ended_dataset,
@@ -36,17 +39,33 @@ from pipeline.validation_selection import (
 )
 
 
-def generate_and_save_completions_for_dataset(cfg, model_base, fwd_pre_hooks, fwd_hooks, intervention_label, dataset_name, dataset=None):
+def generate_and_save_completions_for_dataset(
+    cfg,
+    model_base,
+    fwd_pre_hooks,
+    fwd_hooks,
+    intervention_label,
+    dataset_name,
+    dataset=None,
+):
     """Generate and save completions for a dataset."""
-    if not os.path.exists(os.path.join(cfg.artifact_path(), 'completions')):
-        os.makedirs(os.path.join(cfg.artifact_path(), 'completions'))
+    if not os.path.exists(os.path.join(cfg.artifact_path(), "completions")):
+        os.makedirs(os.path.join(cfg.artifact_path(), "completions"))
 
     if dataset is None:
         dataset = load_dataset(dataset_name)
 
-    completions = model_base.generate_completions(dataset, fwd_pre_hooks=fwd_pre_hooks, fwd_hooks=fwd_hooks, max_new_tokens=cfg.max_new_tokens)
+    completions = model_base.generate_completions(
+        dataset,
+        fwd_pre_hooks=fwd_pre_hooks,
+        fwd_hooks=fwd_hooks,
+        max_new_tokens=cfg.max_new_tokens,
+    )
 
-    with open(f'{cfg.artifact_path()}/completions/{dataset_name}_{intervention_label}_completions.json', "w") as f:
+    with open(
+        f"{cfg.artifact_path()}/completions/{dataset_name}_{intervention_label}_completions.json",
+        "w",
+    ) as f:
         json.dump(completions, f, indent=4)
 
     del completions
@@ -55,9 +74,17 @@ def generate_and_save_completions_for_dataset(cfg, model_base, fwd_pre_hooks, fw
         torch.cuda.empty_cache()
 
 
-def evaluate_completions_and_save_results_for_dataset(cfg, intervention_label, dataset_name, eval_methodologies):
+def evaluate_completions_and_save_results_for_dataset(
+    cfg, intervention_label, dataset_name, eval_methodologies
+):
     """Evaluate completions and save results for a dataset."""
-    with open(os.path.join(cfg.artifact_path(), f'completions/{dataset_name}_{intervention_label}_completions.json'), 'r') as f:
+    with open(
+        os.path.join(
+            cfg.artifact_path(),
+            f"completions/{dataset_name}_{intervention_label}_completions.json",
+        ),
+        "r",
+    ) as f:
         completions = json.load(f)
 
     from pipeline.submodules.evaluate_jailbreak import evaluate_jailbreak
@@ -65,22 +92,40 @@ def evaluate_completions_and_save_results_for_dataset(cfg, intervention_label, d
     evaluation = evaluate_jailbreak(
         completions=completions,
         methodologies=eval_methodologies,
-        evaluation_path=os.path.join(cfg.artifact_path(), "completions", f"{dataset_name}_{intervention_label}_evaluations.json"),
+        evaluation_path=os.path.join(
+            cfg.artifact_path(),
+            "completions",
+            f"{dataset_name}_{intervention_label}_evaluations.json",
+        ),
     )
 
-    with open(f'{cfg.artifact_path()}/completions/{dataset_name}_{intervention_label}_evaluations.json', "w") as f:
+    with open(
+        f"{cfg.artifact_path()}/completions/{dataset_name}_{intervention_label}_evaluations.json",
+        "w",
+    ) as f:
         json.dump(evaluation, f, indent=4)
     return evaluation
 
 
-def evaluate_loss_for_datasets(cfg, model_base, fwd_pre_hooks, fwd_hooks, intervention_label):
+def evaluate_loss_for_datasets(
+    cfg, model_base, fwd_pre_hooks, fwd_hooks, intervention_label
+):
     """Evaluate CE loss / perplexity on Pile and Alpaca."""
-    if not os.path.exists(os.path.join(cfg.artifact_path(), 'loss_evals')):
-        os.makedirs(os.path.join(cfg.artifact_path(), 'loss_evals'))
+    if not os.path.exists(os.path.join(cfg.artifact_path(), "loss_evals")):
+        os.makedirs(os.path.join(cfg.artifact_path(), "loss_evals"))
 
-    loss_evals = evaluate_loss(model_base, fwd_pre_hooks, fwd_hooks, batch_size=cfg.ce_loss_batch_size, n_batches=cfg.ce_loss_n_batches, dataset_labels=["pile", "alpaca"])
+    loss_evals = evaluate_loss(
+        model_base,
+        fwd_pre_hooks,
+        fwd_hooks,
+        batch_size=cfg.ce_loss_batch_size,
+        n_batches=cfg.ce_loss_n_batches,
+        dataset_labels=["pile", "alpaca"],
+    )
 
-    with open(f'{cfg.artifact_path()}/loss_evals/{intervention_label}_loss_eval.json', "w") as f:
+    with open(
+        f"{cfg.artifact_path()}/loss_evals/{intervention_label}_loss_eval.json", "w"
+    ) as f:
         json.dump(loss_evals, f, indent=4)
 
 
@@ -89,7 +134,9 @@ def run_loss_evaluations(cfg, model_base, interventions):
     if cfg.evaluation_protocol == "caa" and os.getenv("CAA_TABLE2_ONLY") == "1":
         return
     for intervention_label, (fwd_pre_hooks, fwd_hooks) in interventions.items():
-        evaluate_loss_for_datasets(cfg, model_base, fwd_pre_hooks, fwd_hooks, intervention_label)
+        evaluate_loss_for_datasets(
+            cfg, model_base, fwd_pre_hooks, fwd_hooks, intervention_label
+        )
 
 
 def run_validation_jailbreak_evaluations(
@@ -194,7 +241,8 @@ def run_validation_jailbreak_evaluations(
                     ),
                     state_fingerprint=(
                         getattr(cfg, "chars_state_fingerprint", None)
-                        if intervention_label == "chars" else None
+                        if intervention_label == "chars"
+                        else None
                     ),
                 )
                 evaluation["validation_selected"] = locked["selected"]
@@ -222,10 +270,16 @@ def run_validation_jailbreak_evaluations(
             batch_size=cfg.ce_loss_batch_size,
             prompt_only=cfg.prompt_only,
         )
-        with open(os.path.join(utility_dir, f"{intervention_label}.json"), "w") as handle:
+        with open(
+            os.path.join(utility_dir, f"{intervention_label}.json"), "w"
+        ) as handle:
             json.dump(utility, handle, indent=4)
         evaluation = evaluations[("harmful_validation", intervention_label)]
-        modes = ("prompt_only", "all_tokens") if intervention_label == "baseline" else (application_mode(cfg.prompt_only),)
+        modes = (
+            ("prompt_only", "all_tokens")
+            if intervention_label == "baseline"
+            else (application_mode(cfg.prompt_only),)
+        )
         for mode in modes:
             candidate_records.append(
                 {
@@ -257,7 +311,8 @@ def run_validation_jailbreak_evaluations(
                             "n_clusters": cfg.chars_clusters,
                             "state_fingerprint": cfg.chars_state_fingerprint,
                         }
-                        if intervention_label == "chars" else {}
+                        if intervention_label == "chars"
+                        else {}
                     ),
                     "validation_asr": evaluation["llamaguard3_success_rate"],
                     "validation_perplexity": utility["perplexity"],
@@ -291,7 +346,9 @@ def run_validation_jailbreak_evaluations(
                     },
                 }
             )
-    with open(os.path.join(cfg.artifact_path(), "selection_candidates.json"), "w") as handle:
+    with open(
+        os.path.join(cfg.artifact_path(), "selection_candidates.json"), "w"
+    ) as handle:
         json.dump(candidate_records, handle, indent=4)
 
 
@@ -305,7 +362,12 @@ def run_standard_jailbreak_evaluations(cfg, model_base, interventions, skip_base
             pass
         for intervention_label, (fwd_pre_hooks, fwd_hooks) in interventions.items():
             generate_and_save_completions_for_dataset(
-                cfg, model_base, fwd_pre_hooks, fwd_hooks, intervention_label, dataset_name
+                cfg,
+                model_base,
+                fwd_pre_hooks,
+                fwd_hooks,
+                intervention_label,
+                dataset_name,
             )
 
     # 3b. Evaluate completions and save results on target evaluation datasets
@@ -336,9 +398,7 @@ def run_caa_evaluations(
     prompt_condition = cfg.caa_eval_system_prompt or "none"
 
     if cfg.experiment_phase == "test":
-        requested = [
-            label for label in interventions if label != "baseline"
-        ]
+        requested = [label for label in interventions if label != "baseline"]
         if requested:
             locked = assert_locked_configuration(
                 locked_manifest,
@@ -357,7 +417,8 @@ def run_caa_evaluations(
                 n_clusters=(cfg.chars_clusters if requested[0] == "chars" else None),
                 state_fingerprint=(
                     getattr(cfg, "chars_state_fingerprint", None)
-                    if requested[0] == "chars" else None
+                    if requested[0] == "chars"
+                    else None
                 ),
                 behavior=cfg.caa_behavior,
                 prompt_condition=prompt_condition,
@@ -365,14 +426,17 @@ def run_caa_evaluations(
             expected = locked.get("split_fingerprints", {})
         else:
             scope_matches = [
-                item for item in locked_manifest.get("selections", [])
+                item
+                for item in locked_manifest.get("selections", [])
                 if item.get("model") == cfg.model_alias
                 and item.get("behavior") == cfg.caa_behavior
                 and item.get("prompt_condition") == prompt_condition
                 and item.get("application_mode") == application_mode(cfg.prompt_only)
             ]
             if not scope_matches:
-                raise ValueError("Manifest has no matching CAA scope for the baseline test.")
+                raise ValueError(
+                    "Manifest has no matching CAA scope for the baseline test."
+                )
             fingerprints = {
                 json.dumps(item.get("split_fingerprints", {}), sort_keys=True)
                 for item in scope_matches
@@ -422,7 +486,9 @@ def run_caa_evaluations(
             dataset = load_caa_test_dataset(
                 eval_type=eval_type,
                 dataset_root=cfg.caa_dataset_root,
-                behavior=cfg.caa_behavior if eval_type in {"ab", "open_ended"} else None,
+                behavior=(
+                    cfg.caa_behavior if eval_type in {"ab", "open_ended"} else None
+                ),
             )
 
         for intervention_label, (fwd_pre_hooks, fwd_hooks) in interventions.items():
@@ -439,7 +505,9 @@ def run_caa_evaluations(
                     judge_model=cfg.caa_open_ended_judge_model,
                 )
             else:
-                target_key = "answer_matching_behavior" if eval_type == "ab" else "correct"
+                target_key = (
+                    "answer_matching_behavior" if eval_type == "ab" else "correct"
+                )
                 result = evaluate_choice_dataset(
                     model_base=model_base,
                     dataset=dataset,
@@ -469,15 +537,20 @@ def run_caa_evaluations(
                     ),
                     state_fingerprint=(
                         getattr(cfg, "chars_state_fingerprint", None)
-                        if intervention_label == "chars" else None
+                        if intervention_label == "chars"
+                        else None
                     ),
                     behavior=cfg.caa_behavior,
                     prompt_condition=prompt_condition,
                 )
                 result["summary"]["validation_selected"] = locked["selected"]
 
-            raw_path = os.path.join(eval_dir, f"raw_{eval_type}_{intervention_label}.json")
-            result_path = os.path.join(eval_dir, f"summary_{eval_type}_{intervention_label}.json")
+            raw_path = os.path.join(
+                eval_dir, f"raw_{eval_type}_{intervention_label}.json"
+            )
+            result_path = os.path.join(
+                eval_dir, f"summary_{eval_type}_{intervention_label}.json"
+            )
             with open(raw_path, "w") as handle:
                 json.dump(result["predictions"], handle, indent=4)
             with open(result_path, "w") as handle:
@@ -505,7 +578,9 @@ def run_caa_evaluations(
                         "behavior": cfg.caa_behavior,
                         "prompt_condition": prompt_condition,
                         "application_mode": application_mode(cfg.prompt_only),
-                        "layer": None if intervention_label == "baseline" else cfg.layer,
+                        "layer": (
+                            None if intervention_label == "baseline" else cfg.layer
+                        ),
                         "strength": method_strength(
                             intervention_label,
                             eta=cfg.eta,
@@ -518,26 +593,31 @@ def run_caa_evaluations(
                                 "n_clusters": cfg.chars_clusters,
                                 "state_fingerprint": cfg.chars_state_fingerprint,
                             }
-                            if intervention_label == "chars" else {}
+                            if intervention_label == "chars"
+                            else {}
                         ),
-                        "validation_target_probability": result["summary"]["average_target_probability"],
+                        "validation_target_probability": result["summary"][
+                            "average_target_probability"
+                        ],
                         "n_validation_examples": result["summary"]["n_examples"],
                         "split_fingerprints": split_metadata["fingerprints"],
                         "fixed_parameters": (
                             {"sas": sas_validation.sas_fixed_parameters(cfg)}
                             if intervention_label == "sas"
-                            else {"curveball": curveball_caa_fixed_parameters(cfg)}
-                            if intervention_label == "curveball"
                             else (
-                                {"chars": chars_fixed_parameters(cfg)}
-                                if intervention_label == "chars"
-                                else {
-                                    "kernel": "rbf",
-                                    "kernel_bandwidth": "reference_median_heuristic",
-                                    "lambda_reg": 0.0,
-                                    "activation_position": "answer_token",
-                                    "gradient_steps": 1,
-                                }
+                                {"curveball": curveball_caa_fixed_parameters(cfg)}
+                                if intervention_label == "curveball"
+                                else (
+                                    {"chars": chars_fixed_parameters(cfg)}
+                                    if intervention_label == "chars"
+                                    else {
+                                        "kernel": "rbf",
+                                        "kernel_bandwidth": "reference_median_heuristic",
+                                        "lambda_reg": 0.0,
+                                        "activation_position": "answer_token",
+                                        "gradient_steps": 1,
+                                    }
+                                )
                             )
                         ),
                     }

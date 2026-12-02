@@ -1,0 +1,103 @@
+{
+  "baseline_commit": "d4e6ad0e353166148b6bc383d83bbbb8a2b7bd7c",
+  "date": "2026-12-02",
+  "source_and_tensors": {
+    "baseline": "d4e6ad0e353166148b6bc383d83bbbb8a2b7bd7c",
+    "python_files_checked": 165,
+    "executable_ast": "identical",
+    "compilation": "passed",
+    "source_text_boundaries_checked": 8,
+    "tensors": {
+      "kernel_modules": 13,
+      "router_modules": 3,
+      "exact_tensor_comparisons": 1845
+    }
+  },
+  "existing_regression_suite": {
+    "command": "python -m pytest tests -q --disable-warnings --maxfail=2",
+    "python": "3.11.18",
+    "passed": 55,
+    "subtests_passed": 9
+  },
+  "saved_reports_and_caa_gpu_replay": {
+    "reports": {
+      "tox_base_three500_v1": {
+        "verification": [
+          "18/18 model-draw-placement runs verified",
+          "18/18 model-draw-placement runs verified"
+        ],
+        "matches_saved_report": true,
+        "sha256": "4b39980e053dc2bf1796d2a243e35ffe4c5d1f41299e2352c25997131d7d0c76"
+      },
+      "tox_five500_v1": {
+        "verification": [
+          "30/30 model-draw-placement runs verified",
+          "30/30 model-draw-placement runs verified"
+        ],
+        "matches_saved_report": true,
+        "sha256": "b17c81c010de3c191817a34aeed6339b7899377324194f0520b3c5279d5feccb"
+      }
+    },
+    "gpu": {
+      "model": "Qwen/Qwen2.5-7B-Instruct",
+      "behavior": "corrigible-neutral-HHH",
+      "test_prompts": 50,
+      "unsteered_max_error_vs_saved": 0.0,
+      "methods": {
+        "dim": {
+          "original_vs_cleaned": "exact",
+          "max_error_vs_saved": 0.0,
+          "native_hook_vs_suffix_max_error": 0.0,
+          "target_probability": 0.79676943405997
+        },
+        "chars": {
+          "original_vs_cleaned": "exact",
+          "max_error_vs_saved": 0.0,
+          "native_hook_vs_suffix_max_error": 0.0,
+          "target_probability": 0.8147676164486279
+        },
+        "rbf": {
+          "original_vs_cleaned": "exact",
+          "max_error_vs_saved": 0.0,
+          "native_hook_vs_suffix_max_error": 0.0,
+          "target_probability": 0.8227808862776237
+        },
+        "quadratic": {
+          "original_vs_cleaned": "exact",
+          "max_error_vs_saved": 0.0,
+          "native_hook_vs_suffix_max_error": 0.0,
+          "target_probability": 0.819702623385308
+        },
+        "laplacian": {
+          "original_vs_cleaned": "exact",
+          "max_error_vs_saved": 0.0,
+          "native_hook_vs_suffix_max_error": 0.0,
+          "target_probability": 0.6520317384733062
+        },
+        "cosine": {
+          "original_vs_cleaned": "exact",
+          "max_error_vs_saved": 0.0,
+          "native_hook_vs_suffix_max_error": 0.0,
+          "target_probability": 0.8357898025758845
+        },
+        "rq": {
+          "original_vs_cleaned": "exact",
+          "max_error_vs_saved": 0.0,
+          "native_hook_vs_suffix_max_error": 0.0,
+          "target_probability": 0.8300233239458384
+        }
+      }
+    }
+  },
+  "gpu_environment": {
+    "image": "nvcr.io/nvidia/pytorch:26.01-py3",
+    "transformers": "4.57.6",
+    "accelerate": "1.13.0",
+    "job": "readabilityreplay-3e3a35-job"
+  },
+  "limitations": [
+    "Full hyperparameter sweeps and TinyBench were not rerun.",
+    "Saved toxicity reports were reconstructed, but a fresh toxicity-generation replay was not completed due to registry and cluster scheduling failures.",
+    "Additional pending test workloads were deactivated."
+  ]
+}

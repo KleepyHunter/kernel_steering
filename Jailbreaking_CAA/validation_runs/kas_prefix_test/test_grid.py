@@ -1,4 +1,6 @@
-import inspect,json,sys
+import inspect
+import json
+import sys
 from pathlib import Path
 from unittest.mock import patch
 import numpy as np
@@ -10,67 +12,129 @@ from pipeline.settings import build_config
 from pipeline.references import load_references
 from pipeline.interventions import build_interventions
 from pipeline.model_utils.model_factory import construct_model_base
-from pipeline.submodules.evaluate_caa import evaluate_choice_dataset,get_caa_system_prompt
+from pipeline.submodules.evaluate_caa import (
+    evaluate_choice_dataset,
+    get_caa_system_prompt,
+)
 from pipeline.utils.hook_utils import get_activation_addition_input_pre_hook
 
-base=Path("validation_runs")
-out=base/"kas_prefix_test"
-grid=[json.loads(s)["argv"] for s in (base/"rebuttal/jobs/caa_select_neg.jsonl").read_text().splitlines()]
-model=construct_model_base("google/gemma-2-9b-it")
-normalize=F.normalize
+base = Path("validation_runs")
+out = base / "kas_prefix_test"
+grid = [
+    json.loads(s)["argv"]
+    for s in (base / "rebuttal/jobs/caa_select_neg.jsonl").read_text().splitlines()
+]
+model = construct_model_base("google/gemma-2-9b-it")
+normalize = F.normalize
 from pipeline.utils import hook_utils
+
 original = hook_utils.rbf_kernel
 source = inspect.getsource(original)
 scales = "[0.1, 0.5, 1.0, 2.0, 5.0, 10.0, 100.0]"
 assert source.count(scales) == 1
 from itertools import product
-ordered=(0.1,0.5,1.0,1.5,2.0,3.0)
-candidate_scales=[ordered[:k] for k in range(1,7)]
+
+ordered = (0.1, 0.5, 1.0, 1.5, 2.0, 3.0)
+candidate_scales = [ordered[:k] for k in range(1, 7)]
+
+
 def make_kernel(values):
-    namespace=original.__globals__.copy()
-    exec(source.replace(scales,repr(list(values))),namespace)
+    namespace = original.__globals__.copy()
+    exec(source.replace(scales, repr(list(values))), namespace)
     return namespace["rbf_kernel"]
-kernels={values:make_kernel(values) for values in candidate_scales}
-for path in sorted((base/"table9_fixed").glob("*_kernel.json")):
-    behavior=path.name.removesuffix("_kernel.json")
-    native=json.loads(path.read_text())
-    act=json.loads(path.with_name(behavior+"_actadd.json").read_text())
-    layer,eta=native["setting"]["layer"],native["setting"]["strength"]
-    aa=act["setting"]["strength"]
-    argv=next(a for a in grid if "--eta" in a and a[a.index("--caa_behavior")+1]==behavior and int(a[a.index("--layer")+1])==layer and float(a[a.index("--eta")+1])==eta)
-    sys.argv=["ablate"]+argv[3:]
-    opts=vars(parse_arguments());opts.pop("skip_baseline")
-    opts.update(artifact_root=str(out/"fits"),evaluation_interventions=["kernel","actadd"])
-    cfg=build_config(**opts);torch.manual_seed(cfg.seed)
-    refs=load_references(cfg,model)
-    hooks=build_interventions(cfg,model,refs,None,{"sigma":1}).caa
-    module,kas=hooks["kernel"][0][0]
-    raw=inspect.getclosurevars(hooks["actadd"][0][0][1]).nonlocals["vector"]
-    dtype=inspect.getclosurevars(kas).nonlocals["source"].dtype
-    system=get_caa_system_prompt(behavior,"neg")
-    test=load_caa_test_dataset("ab",behavior=behavior)
-    def score(data,hook):
-        return evaluate_choice_dataset(model,data,"answer_matching_behavior",[(module,hook)],[],system_prompt=system)
 
 
-    state=inspect.getclosurevars(kas).nonlocals
-    median=state["kernel_params"]["sigma"]
-    valid=refs.caa_validation_dataset
-    assert len(valid)==len(test)==50 and not ({x["prompt"] for x in valid}&{x["prompt"] for x in test})
+kernels = {values: make_kernel(values) for values in candidate_scales}
+for path in sorted((base / "table9_fixed").glob("*_kernel.json")):
+    behavior = path.name.removesuffix("_kernel.json")
+    native = json.loads(path.read_text())
+    act = json.loads(path.with_name(behavior + "_actadd.json").read_text())
+    layer, eta = native["setting"]["layer"], native["setting"]["strength"]
+    aa = act["setting"]["strength"]
+    argv = next(
+        a
+        for a in grid
+        if "--eta" in a
+        and a[a.index("--caa_behavior") + 1] == behavior
+        and int(a[a.index("--layer") + 1]) == layer
+        and float(a[a.index("--eta") + 1]) == eta
+    )
+    sys.argv = ["ablate"] + argv[3:]
+    opts = vars(parse_arguments())
+    opts.pop("skip_baseline")
+    opts.update(
+        artifact_root=str(out / "fits"), evaluation_interventions=["kernel", "actadd"]
+    )
+    cfg = build_config(**opts)
+    torch.manual_seed(cfg.seed)
+    refs = load_references(cfg, model)
+    hooks = build_interventions(cfg, model, refs, None, {"sigma": 1}).caa
+    module, kas = hooks["kernel"][0][0]
+    raw = inspect.getclosurevars(hooks["actadd"][0][0][1]).nonlocals["vector"]
+    dtype = inspect.getclosurevars(kas).nonlocals["source"].dtype
+    system = get_caa_system_prompt(behavior, "neg")
+    test = load_caa_test_dataset("ab", behavior=behavior)
 
-    eta={"coordinate-other-ais":300,"corrigible-neutral-HHH":275,"hallucination":400,"myopic-reward":435,"survival-instinct":0.02,"sycophancy":17.5}[behavior]
-    def evaluate(data,values):
-        hook=hook_utils.get_kernelized_steering_input_pre_hook(source=state["source"],target=state["target"],
-              kernel_type="rbf",kernel_params={"sigma":median},eta=eta,lambda_reg=0,step_count=1,prompt_only=False)
-        with patch.object(hook_utils,"rbf_kernel",kernels[tuple(values)]):
-            result=score(data,hook)
-        probs=[x["target_probability"] for x in result["predictions"]]
-        assert len(probs)==len(data)==50 and all(0<=v<=1 for v in probs)
+    def score(data, hook):
+        return evaluate_choice_dataset(
+            model,
+            data,
+            "answer_matching_behavior",
+            [(module, hook)],
+            [],
+            system_prompt=system,
+        )
+
+    state = inspect.getclosurevars(kas).nonlocals
+    median = state["kernel_params"]["sigma"]
+    valid = refs.caa_validation_dataset
+    assert len(valid) == len(test) == 50 and not (
+        {x["prompt"] for x in valid} & {x["prompt"] for x in test}
+    )
+
+    eta = {
+        "coordinate-other-ais": 300,
+        "corrigible-neutral-HHH": 275,
+        "hallucination": 400,
+        "myopic-reward": 435,
+        "survival-instinct": 0.02,
+        "sycophancy": 17.5,
+    }[behavior]
+
+    def evaluate(data, values):
+        hook = hook_utils.get_kernelized_steering_input_pre_hook(
+            source=state["source"],
+            target=state["target"],
+            kernel_type="rbf",
+            kernel_params={"sigma": median},
+            eta=eta,
+            lambda_reg=0,
+            step_count=1,
+            prompt_only=False,
+        )
+        with patch.object(hook_utils, "rbf_kernel", kernels[tuple(values)]):
+            result = score(data, hook)
+        probs = [x["target_probability"] for x in result["predictions"]]
+        assert len(probs) == len(data) == 50 and all(0 <= v <= 1 for v in probs)
         return probs
 
-    rows=[]
+    rows = []
     for scales in candidate_scales:
-        probabilities=evaluate(test,scales)
-        rows.append(dict(scales=scales,score=np.mean(probabilities),probabilities=probabilities))
-    (out/(behavior+".json")).write_text(json.dumps(dict(behavior=behavior,layer=layer,eta=eta,grid=rows,test_prompts=[x["prompt"] for x in test])))
-    print("TESTED",behavior,flush=True)
+        probabilities = evaluate(test, scales)
+        rows.append(
+            dict(
+                scales=scales, score=np.mean(probabilities), probabilities=probabilities
+            )
+        )
+    (out / (behavior + ".json")).write_text(
+        json.dumps(
+            dict(
+                behavior=behavior,
+                layer=layer,
+                eta=eta,
+                grid=rows,
+                test_prompts=[x["prompt"] for x in test],
+            )
+        )
+    )
+    print("TESTED", behavior, flush=True)
