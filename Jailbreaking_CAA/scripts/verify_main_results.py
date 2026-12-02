@@ -1,8 +1,8 @@
-"""Check that the readability pass preserves the original experiment code.
+"""Check the retained main-result sources and their kernel implementations.
 
 Run from any directory inside the repository:
-    python Jailbreaking_CAA/scripts/verify_experiment_readability.py
-    python Jailbreaking_CAA/scripts/verify_experiment_readability.py --tensor-tests
+    python Jailbreaking_CAA/scripts/verify_main_results.py
+    python Jailbreaking_CAA/scripts/verify_main_results.py --tensor-tests
 
 The default check needs only Python and Git. Tensor checks also require PyTorch.
 GPU replay and saved-result report checks are documented in validation_runs/README.md.
@@ -16,7 +16,7 @@ import types
 from pathlib import Path
 
 
-BASELINE = "d4e6ad0e353166148b6bc383d83bbbb8a2b7bd7c"
+BASELINE = "efbe233da60723a010ee9e27c02d4f2078d35582"
 
 
 class ExecutableTree(ast.NodeTransformer):
@@ -54,27 +54,6 @@ def load_helpers(source, filename):
     module.__file__ = filename
     exec(compile(source, filename, "exec"), module.__dict__)
     return module
-
-
-def compare_source_boundaries(sources):
-    """Protect older ablations that execute a runner prefix split at a literal."""
-    markers = ("families=['dim'", "grid=(.002", "family='dim'\nbase=cached")
-    comparisons = 0
-    for path, original, cleaned in sources:
-        for marker in markers:
-            first_line = marker.split("\n")[0]
-            if not any(line.startswith(first_line) for line in original.splitlines()):
-                continue
-            if marker not in cleaned:
-                raise AssertionError(
-                    f"Source-text boundary changed: {path}: {marker!r}"
-                )
-            old_prefix = original.split(marker, 1)[0]
-            new_prefix = cleaned.split(marker, 1)[0]
-            if executable_tree(old_prefix) != executable_tree(new_prefix):
-                raise AssertionError(f"Executed runner prefix changed: {path}")
-            comparisons += 1
-    return comparisons
 
 
 def compare_tensors(sources):
@@ -173,15 +152,40 @@ def main():
     parser.add_argument("--output", type=Path)
     arguments = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
-    paths = git(
-        root,
-        "ls-tree",
-        "-r",
-        "--name-only",
-        arguments.baseline,
-        "Jailbreaking_CAA/validation_runs",
-        "Jailbreaking_CAA/pipeline/evaluation.py",
-    ).splitlines()
+    experiments = root / "Jailbreaking_CAA/validation_runs"
+    manifest = json.loads((experiments / "main_results.json").read_text())
+    required = {
+        Path("Jailbreaking_CAA/validation_runs") / directory / filename
+        for directory, filenames in manifest["experiments"].items()
+        for filename in filenames
+    }
+    for path in required:
+        if not (root / path).is_file():
+            raise AssertionError(f"Required main-result file is missing: {path}")
+    expected_python = {path for path in required if path.suffix == ".py"}
+    actual_python = {path.relative_to(root) for path in experiments.rglob("*.py")}
+    if expected_python != actual_python:
+        raise AssertionError("Experiment sources differ from main_results.json")
+    shared = experiments / "caa_full_depth_v1"
+    local_modules = {
+        "kernels",
+        "laplace",
+        "routing",
+        "transport",
+        "splits",
+        "chars_release",
+        "harness_check",
+    }
+    for path in expected_python:
+        for node in ast.walk(ast.parse((root / path).read_text())):
+            if isinstance(node, ast.ImportFrom) and node.module in local_modules:
+                candidates = [
+                    (root / path).parent / (node.module + ".py"),
+                    shared / (node.module + ".py"),
+                ]
+                if not any(candidate.is_file() for candidate in candidates):
+                    raise AssertionError(f"Missing local import {node.module}: {path}")
+    paths = sorted(expected_python | {Path("Jailbreaking_CAA/pipeline/evaluation.py")})
     sources = []
     for name in paths:
         path = Path(name)
@@ -198,7 +202,8 @@ def main():
         "python_files_checked": len(sources),
         "executable_ast": "identical",
         "compilation": "passed",
-        "source_text_boundaries_checked": compare_source_boundaries(sources),
+        "main_result_python_files": len(expected_python),
+        "local_import_dependencies": "present",
     }
     if arguments.tensor_tests:
         result["tensors"] = compare_tensors(sources)

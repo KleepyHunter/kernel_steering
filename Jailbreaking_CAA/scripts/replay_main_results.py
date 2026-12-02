@@ -1,4 +1,4 @@
-"""Replay saved experiments against the original and cleaned source trees.
+"""Replay the retained main-result code against saved experiment outputs.
 
 This verification script requires the original server artifacts. It never
 writes into a campaign directory. See validation_runs/README.md for usage.

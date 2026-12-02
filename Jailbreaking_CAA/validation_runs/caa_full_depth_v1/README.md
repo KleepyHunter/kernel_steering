@@ -1,11 +1,21 @@
-# Full-depth CAA kernel sweep
+# Full-depth CAA kernel sweep for Gemma and Mistral
 
-From `Jailbreaking_CAA/`, on a CUDA machine with PyTorch, Triton, Transformers 4.57.6, SciPy, scikit-learn and checkpoint access, run:
+Run from `Jailbreaking_CAA/` in the original CUDA environment:
 
 ```sh
 PYTHONPATH=. python validation_runs/caa_full_depth_v1/run.py gemma hallucination
+PYTHONPATH=. python validation_runs/caa_full_depth_v1/run.py mistral hallucination
 ```
 
-The model argument accepts `gemma`, `qwen` or `mistral`. The six behavior keys and checksums for the original splits are in `split_digests.json`. Each run saves validation grids, selected settings and test predictions under the model and behavior directory. After completing all three models and six behaviors, run `python validation_runs/caa_full_depth_v1/report.py` for the tables.
+The six behavior keys and original split checksums are in `split_digests.json`.
+Each run saves validation grids, selected settings, and test predictions under
+`<model>/<behavior>/`. The sweep compares DiM, Gaussian-routed CHaRS, and five
+KAS families at residual-block outputs. KAS uses the target-minus-source kernel
+gradient, normalized to the DiM displacement norm before applying strength.
 
-The sweep compares DiM, Gaussian-routed CHaRS and five KAS kernels at matched residual block outputs. Each kernel uses the target-minus-source gradient normalized to the DiM displacement norm before applying the strength. To check the PyTorch kernel gradients against autograd, run `python -c 'from kernels import check; check()'` from this directory.
+Use the corrected `qwen_caa_*` runners listed in the parent README for Qwen.
+The historical Qwen path in this runner does not implement the corrected
+merged-answer-token protocol and is not used for the main Qwen results.
+
+`kernels.py`, `laplace.py`, `routing.py`, and `transport.py` are also imported by
+the other retained CAA runners. They must remain available at these paths.

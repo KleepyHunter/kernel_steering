@@ -352,10 +352,7 @@ def evaluate(mode, spec, test, limit=None):
     return row
 
 
-# Keep this source boundary literal: analysis runners split the file here.
-# fmt: off
-families=['dim','chars','rbf','quadratic','laplacian','cosine','rq']
-# fmt: on
+families = ["dim", "chars", "rbf", "quadratic", "laplacian", "cosine", "rq"]
 indices = {"dim": 1, "chars": 9, **dict.fromkeys(families[2:], 6)}
 strengths = (
     [0.125, 0.25, 0.5, 1, 2, 4, 8]
@@ -373,11 +370,8 @@ def cached(path, fn):
     return load(path)
 
 
-# Keep this source boundary literal: analysis runners split the file here.
-# fmt: off
-family='dim'
-base=cached(out/'baseline-val.json',lambda:evaluate(mode,[-1,0,0],False))
-# fmt: on
+family = "dim"
+base = cached(out / "baseline-val.json", lambda: evaluate(mode, [-1, 0, 0], False))
 
 
 def eligible(row):

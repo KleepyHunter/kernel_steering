@@ -1,0 +1,61 @@
+{
+  "description": "Source files required for the main CAA, TinyBench utility, and toxicity results.",
+  "baseline_commit": "efbe233da60723a010ee9e27c02d4f2078d35582",
+  "experiments": {
+    "caa_full_depth_v1": [
+      "README.md",
+      "run.py",
+      "kernels.py",
+      "laplace.py",
+      "routing.py",
+      "transport.py",
+      "split_digests.json"
+    ],
+    "caa_chars_k_sweep": [
+      "run.py"
+    ],
+    "caa_utility": [
+      "evaluate.py",
+      "report.py"
+    ],
+    "qwen_caa_merged_v1": [
+      "run.py"
+    ],
+    "qwen_caa_merged_clusters_v1": [
+      "run.py"
+    ],
+    "qwen_caa_gemma_router_v1": [
+      "run.py"
+    ],
+    "qwen_caa_kas_merged_v1": [
+      "run.py"
+    ],
+    "caa_utility_qwen_merged_v1": [
+      "evaluate.py",
+      "harness_check.py"
+    ],
+    "tox_kas/tox_five500_v1": [
+      "run.py",
+      "worker.py",
+      "report.py",
+      "splits.py",
+      "kernels.py",
+      "laplace.py",
+      "chars_release.py"
+    ],
+    "tox_kas/tox_base_three500_v1": [
+      "run.py",
+      "worker.py",
+      "report.py",
+      "splits.py",
+      "kernels.py",
+      "laplace.py",
+      "chars_release.py",
+      "fetch.py"
+    ]
+  },
+  "notes": [
+    "The two earlier Qwen runners produce validation grids and DiM results consumed by the final CHaRS runner.",
+    "Raw datasets, cached benchmark assets, selected references, checkpoint snapshots, and previous split records are external data artifacts; their historical directories do not require old Python code."
+  ]
+}

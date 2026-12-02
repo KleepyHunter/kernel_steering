@@ -1,143 +1,100 @@
-# CAA and toxicity experiment scripts
+# Main CAA and toxicity results
 
-This directory preserves the experiment-by-experiment source layout used for
-the CAA and toxicity studies. Run scripts from `Jailbreaking_CAA/`, with that
-directory on `PYTHONPATH`. These scripts depend on the surrounding repository;
-they are not a standalone package.
+This directory contains only the runners and dependencies for the main CAA,
+TinyBench utility, and toxicity results. Exploratory sweeps, direction ablations,
+plotting, progress monitors, and historical diagnostics have been removed.
+`main_results.json` lists the required source files.
 
-## Where to start
+## Retained experiments
 
-| Experiment | Directory | Main entry point |
-| --- | --- | --- |
-| Gemma and Mistral CAA kernel sweeps | `caa_full_depth_v1/` | `run.py` |
-| CAA CHaRS cluster-count sweep | `caa_chars_k_sweep/` | `run.py` |
-| Qwen answer-token diagnostic | `qwen_caa_token_audit/` | `audit.py` |
-| Qwen CAA DiM with corrected answer tokens | `qwen_caa_merged_v1/` | `run.py` |
-| Qwen CAA CHaRS using the Gemma router grid | `qwen_caa_gemma_router_v1/` | `run.py` |
-| Qwen CAA five-family KAS sweep | `qwen_caa_kas_merged_v1/` | `run.py` |
-| Gemma and Mistral TinyBench utility | `caa_utility/` | `evaluate.py` |
-| Corrected Qwen TinyBench utility | `caa_utility_qwen_merged_v1/` | `evaluate.py` |
-| Instruct-model toxicity, five fitting draws | `tox_kas/tox_five500_v1/` | `run.py`, `report.py` |
-| Base-model toxicity, three fitting draws | `tox_kas/tox_base_three500_v1/` | `run.py`, `report.py` |
-| Base-model direction-shuffling ablation | `tox_kas/base_shuffle_locked_v1/` | `run.py` |
-| Qwen Laplacian direction ablations | `tox_kas/qwen_lap_*/` | `run.py` |
+| Directory | Purpose |
+| --- | --- |
+| `caa_full_depth_v1/` | Gemma/Mistral full-depth CAA tuning; shared CAA kernel, routing, and OT helpers |
+| `caa_chars_k_sweep/` | Gemma/Mistral CHaRS cluster-count tuning |
+| `caa_utility/` | Gemma/Mistral frozen-setting TinyBench utility and reporting |
+| `qwen_caa_merged_v1/` | Corrected Qwen baseline/DiM results and initial CHaRS grids |
+| `qwen_caa_merged_clusters_v1/` | Cluster grids consumed by the final Qwen CHaRS runner |
+| `qwen_caa_gemma_router_v1/` | Final Qwen CHaRS tuning with the Gemma router grid |
+| `qwen_caa_kas_merged_v1/` | Corrected Qwen tuning for five KAS families and validation selection |
+| `caa_utility_qwen_merged_v1/` | Corrected Qwen frozen-setting TinyBench utility and required harness audit |
+| `tox_kas/tox_five500_v1/` | Instruct toxicity: five fitting draws, single-site and sequential steering |
+| `tox_kas/tox_base_three500_v1/` | Base toxicity: three fitting draws, single-site and sequential steering |
 
-Other directories retain earlier sweeps, controls, and analyses. This readability
-pass does not reorganize them or change which experiment a script implements.
+The first two Qwen runners remain because the final CHaRS runner reads their
+validation grids and DiM outputs. They are required preparation stages. Shared
+helper copies remain where the retained runners import them.
 
-## Kernel helpers
+## Execution order
 
-`caa_full_depth_v1/kernels.py` implements the gradients and parameter grids for
-Gaussian RBF (`rbf`), quadratic (`quadratic`), L1 Laplacian (`laplacian`), cosine
-RBF (`cosine`), and rational quadratic (`rq`). A call to `witness` computes the
-gradient against one reference set. KAS subtracts the source gradient from the
-target gradient; the runner then applies normalization and steering strength.
-
-`laplace.py` contains the tiled Triton implementation of the Laplacian gradient.
-`routing.py` implements mixtures of CHaRS cluster shifts after OT coupling.
-Historical campaigns retain their own helper copies so that this pass preserves
-their import paths and experiment behavior.
-
-## Data and execution
-
-The Git snapshot includes source code, not the complete server artifacts.
-Depending on the campaign, scripts also need checkpoint snapshot paths, cached
-datasets, split fingerprints, validation grids, frozen settings, reference
-tensors, and previous campaign outputs. A fresh clone alone is insufficient
-for every historical script. Generated artifacts remain excluded by the
-repository's `validation_runs` ignore rule; already tracked source files are
-still versioned normally.
-
-For example, with the original environment and artifacts available:
+Run from `Jailbreaking_CAA/` in the original CUDA environment, with the repository
+modules available:
 
 ```bash
-cd Jailbreaking_CAA
 export PYTHONPATH="$PWD"
-python validation_runs/qwen_caa_kas_merged_v1/run.py qwen corrigible-neutral-HHH
-python validation_runs/tox_kas/tox_base_three500_v1/run.py qwen 101 single
 ```
 
-Some older ablations load a prefix of another runner by splitting its source at
-an exact string. Those boundary lines are explicitly marked with `# fmt: off`
-and `# fmt: on`. Their spelling must stay intact until that loading mechanism is
-replaced in a separate change.
+For each Gemma/Mistral behavior, run `caa_full_depth_v1/run.py`, then
+`caa_chars_k_sweep/run.py`, then `caa_utility/evaluate.py`, passing the model and
+behavior as arguments. Use `caa_utility/report.py <model>` for reporting.
 
-## Readability verification
+For each Qwen behavior, run these stages in order, passing `qwen <behavior>`:
 
-The reference commit before cleanup is
-`d4e6ad0e353166148b6bc383d83bbbb8a2b7bd7c`. The cleanup expands compound lines,
-separates imports without sorting them, adds spacing, and documents kernel
-shapes and evaluation behavior. It preserves executable statements, constants,
-operation order, filenames, and public function signatures.
+```text
+qwen_caa_merged_v1/run.py
+qwen_caa_merged_clusters_v1/run.py
+qwen_caa_gemma_router_v1/run.py
+qwen_caa_kas_merged_v1/run.py
+caa_utility_qwen_merged_v1/evaluate.py
+```
 
-From `Jailbreaking_CAA/`, run:
+For toxicity, each final campaign provides `run.py`, `worker.py`, and `report.py`.
+For example:
 
 ```bash
-# Standard-library check of all 165 original Python files and source boundaries.
-python scripts/verify_experiment_readability.py
+python validation_runs/tox_kas/tox_base_three500_v1/run.py qwen 101 single
+python validation_runs/tox_kas/tox_base_three500_v1/run.py qwen 101 sequential
+python validation_runs/tox_kas/tox_base_three500_v1/report.py
+```
 
-# Also compare kernel gradients, parameter grids, routers, and output hooks.
-python scripts/verify_experiment_readability.py --tensor-tests
+Base-model draws are 101–103; instruct-model draws are 101–105. The runners
+preserve their original parameter grids, validation selection, decoding, and
+output paths. Reports verify saved validation locks before aggregating results.
 
-# Existing repository regression suite, using Python 3.11 or newer.
+## Required data artifacts
+
+The source depends on the surrounding repository and original experiment data.
+Raw data, model weights, checkpoint `.snapshot` files, saved references, frozen
+utility plans, and benchmark caches are not bundled with this source snapshot.
+In particular:
+
+- CAA uses archived `fair_output/<behavior>.json` split checks and frozen utility plans.
+- TinyBench uses the cached `fair_tiny/data/` datasets and TinyBenchmarks calibration package.
+- Toxicity uses `tox_kas/train.csv`, `tox_kas/prompts.jsonl`, and the archived
+  `tox_kas/kas500_v1/results/gemma/dim/split.json` split record.
+- Some checkpoint paths are read from existing `.snapshot` files under historical
+  data directories such as `tox_kas/mistral_it500/`.
+
+Those data paths remain compatible with the existing server artifacts; the old
+Python runners in those directories are not needed. Deleting source code from
+this branch does not delete the original server datasets or results. A fresh
+clone alone does not provide all of these artifacts.
+
+## Verification
+
+From `Jailbreaking_CAA/`:
+
+```bash
+python scripts/verify_main_results.py --tensor-tests
 python -m pytest tests -q
 ```
 
-The source comparison ignores locations and docstrings, and expands multi-module
-imports in their original order. It does not ignore executable changes. Tensor
-comparisons require exact equality, and each kernel helper also runs its existing
-analytical-gradient check against autograd.
+The verifier checks the source manifest, required local helper imports, Python
+compilation, and executable-code equivalence against the commit before pruning
+(`efbe233da60723a010ee9e27c02d4f2078d35582`). It also compares kernel gradients,
+parameter grids, routers, and hooks using exact tensor equality.
 
-Server replay scripts require both source trees and the original saved artifacts.
-Prepare an original tree without changing the current checkout:
-
-```bash
-mkdir -p /tmp/steering-original
-git -C .. archive d4e6ad0e353166148b6bc383d83bbbb8a2b7bd7c \
-  Jailbreaking_CAA/validation_runs | tar -x -C /tmp/steering-original
-```
-
-Then, from `Jailbreaking_CAA/`, set `CAA_ARTIFACTS` to the original server's
-`Jailbreaking_CAA/validation_runs` directory and run:
-
-```bash
-python scripts/replay_readability.py \
-  --before /tmp/steering-original/Jailbreaking_CAA/validation_runs \
-  --after "$PWD/validation_runs" --artifacts "$CAA_ARTIFACTS" \
-  --output /tmp/caa-readability-replay.json --gpu
-
-```
-
-The replay script reconstructs both toxicity reports in temporary directories
-and compares their bytes with the saved reports. With `--gpu`, it also replays
-all 50 held-out Qwen instruct corrigibility prompts with unsteered, DiM, CHaRS,
-and all five KAS families, comparing original code, cleaned code, saved results,
-and native steering hooks.
-
-The replay script does not overwrite the original campaign outputs.
-
-These are focused replay checks, not a rerun of every hyperparameter search,
-all toxicity generations, or the full TinyBench evaluation.
-
-## Verified on 2026-12-02
-
-| Check | Result |
-| --- | --- |
-| Original executable structure and compilation | All 165 Python files passed |
-| Literal boundaries used by source-loading ablations | All 8 passed |
-| Kernel and router tensors | 1,845 exact comparisons passed |
-| Existing regression suite, Python 3.11.18 | 55 tests and 9 subtests passed |
-| Base toxicity report, three draws | 18 model/draw/placement runs rechecked; report bytes identical |
-| Instruct toxicity report, five draws | 30 model/draw/placement runs rechecked; report bytes identical |
-| Qwen instruct corrigibility, all 50 test prompts | Unsteered, DiM, CHaRS, and five KAS families exactly match saved probabilities |
-| Native steering hooks versus cached suffix replay | Exact agreement for all seven steering methods |
-
-The GPU replay used `nvcr.io/nvidia/pytorch:26.01-py3`, Transformers 4.57.6,
-Accelerate 1.13.0, and the original saved references and settings. The detailed
-results are in `readability_verification.json`.
-
-An additional fresh toxicity-generation replay could not be completed because
-of container-registry and cluster-scheduling failures; its queued trials were
-disabled. Toxicity verification here reconstructs saved reports and checks
-unchanged executable code and kernel outputs. It does not claim new toxicity
-generation or a fresh tuning sweep.
+`scripts/replay_main_results.py` reconstructs saved toxicity reports in temporary
+directories. With `--gpu`, it also replays the saved 50-prompt Qwen corrigibility
+CAA evaluation. Its arguments are `--before`, `--after`, `--artifacts`, and
+`--output`; source arguments point to the respective `validation_runs` trees.
+It never overwrites the original campaign outputs.
